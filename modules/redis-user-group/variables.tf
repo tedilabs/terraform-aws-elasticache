@@ -24,10 +24,15 @@ variable "name" {
 }
 
 variable "users" {
-  description = "(Optional) A set of user IDs that belong to the user group."
+  description = "(Optional) A set of user IDs that belong to the user group. For the `redis` engine, the AWS default user `default` is added on creation, so do not include it."
   type        = set(string)
   default     = []
   nullable    = false
+
+  validation {
+    condition     = !(var.engine == "redis" && contains(var.users, "default"))
+    error_message = "`users` must not contain `default` for the `redis` engine. The module adds the AWS default user on creation."
+  }
 }
 
 variable "tags" {

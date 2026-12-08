@@ -288,8 +288,50 @@ variable "password" {
   }
 }
 
+variable "password_wo" {
+  description = "(Optional) Ephemeral write-only password, 16 to 128 characters long. Must be supplied together with `password_wo_version`. Cannot be combined with legacy passwords."
+  type        = string
+  default     = null
+  nullable    = true
+  sensitive   = true
+  ephemeral   = true
+
+  validation {
+    condition     = (var.password_wo != null) == (var.password_wo_version != null)
+    error_message = "`password_wo` and `password_wo_version` must be supplied together."
+  }
+  validation {
+    condition     = var.password_wo == null ? true : length(var.password_wo) >= 16 && length(var.password_wo) <= 128
+    error_message = "`password_wo` must contain from 16 to 128 characters."
+  }
+}
+
+variable "password_wo_version" {
+  description = "(Optional) Positive integer revision selecting write-only authentication. Must be known at plan time. Increment it whenever the password changes; changing only the secret does not trigger rotation."
+  type        = number
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.password_wo_version == null ? true : var.password_wo_version > 0 && floor(var.password_wo_version) == var.password_wo_version
+    error_message = "`password_wo_version` must be a positive integer."
+  }
+  validation {
+    condition     = var.password_wo_version == null || length(var.password) == 0
+    error_message = "`password` cannot be combined with write-only authentication."
+  }
+  validation {
+    condition     = var.password_wo_version == null || var.encryption_in_transit.enabled
+    error_message = "Write-only authentication requires `encryption_in_transit.enabled` to be `true`."
+  }
+  validation {
+    condition     = var.password_wo_version == null || length(var.user_groups) == 0
+    error_message = "Write-only authentication cannot be combined with `user_groups`."
+  }
+}
+
 variable "password_update_strategy" {
-  description = "(Optional) Strategy used when modifying `password` on an existing replication group. Not used during initial create. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. If value is `DELETE` then `password` must be omitted."
+  description = "(Optional) Strategy used when modifying `password` or `password_wo` on an existing replication group. Not used during initial create. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. Increment `password_wo_version` when switching write-only authentication from ROTATE to SET, even with the same secret. If value is `DELETE` then `password`, `password_wo`, and `password_wo_version` must be omitted."
   type        = string
   default     = "ROTATE"
   nullable    = false
@@ -297,6 +339,10 @@ variable "password_update_strategy" {
   validation {
     condition     = contains(["SET", "ROTATE", "DELETE"], var.password_update_strategy)
     error_message = "Valid values for `password_update_strategy` are `SET`, `ROTATE`, or `DELETE`."
+  }
+  validation {
+    condition     = var.password_update_strategy != "DELETE" || (length(var.password) == 0 && var.password_wo_version == null)
+    error_message = "DELETE requires omitting `password`, `password_wo`, and `password_wo_version`."
   }
 }
 

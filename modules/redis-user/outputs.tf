@@ -31,8 +31,8 @@ output "access_string" {
 output "authentication" {
   description = "The authentication configuration for this user."
   value = {
-    mode           = aws_elasticache_user.this.authentication_mode[0].type
-    password_count = aws_elasticache_user.this.authentication_mode[0].password_count
+    mode           = try(aws_elasticache_user.this.authentication_mode[0].type, null)
+    password_count = try(aws_elasticache_user.this.authentication_mode[0].password_count, null)
   }
 }
 

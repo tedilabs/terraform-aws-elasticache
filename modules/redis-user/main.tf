@@ -1,13 +1,4 @@
 locals {
-  # INFO: IAM-enabled users require the user ID and the username to be identical.
-  id = (var.id != null
-    ? var.id
-    : (var.authentication.mode == "iam"
-      ? var.name
-      : "${var.engine}-${var.name}"
-    )
-  )
-
   metadata = {
     package = "terraform-aws-elasticache"
     version = trimspace(file("${path.module}/../../VERSION"))
@@ -21,6 +12,17 @@ locals {
     "module.terraform.io/full-name" = "${local.metadata.package}/${local.metadata.module}"
     "module.terraform.io/instance"  = local.metadata.name
   } : {}
+}
+
+locals {
+  # INFO: IAM-enabled users require the user ID and the username to be identical.
+  id = (var.id != null
+    ? var.id
+    : (var.authentication.mode == "iam"
+      ? var.name
+      : "${var.engine}-${var.name}"
+    )
+  )
 }
 
 

@@ -18,13 +18,16 @@ locals {
 ###################################################
 # User Group of ElastiCache for Redis
 ###################################################
-# INFO: Not supported attributes
-# - `user_ids`
+# INFO: `user_ids` is set only on creation. Users are managed with
+# `aws_elasticache_user_group_association`. A REDIS user group must always
+# contain a user whose user name is `default`, so it is created with the AWS
+# default user `default`.
 resource "aws_elasticache_user_group" "this" {
   region = var.region
 
   engine        = var.engine
   user_group_id = var.name
+  user_ids      = var.engine == "redis" ? ["default"] : null
 
   tags = merge(
     {

@@ -12,20 +12,27 @@ The module looks up `subnet_group` in the configured region to determine the VPC
 
 When upgrading, remove the `vpc_id` argument from module calls. If the subnet group is created in the same configuration, pass its resource or module output to `subnet_group` to preserve the creation dependency.
 
+## Write-only credentials
+
+Use the sensitive, ephemeral `password_wo` input together with a positive integer
+`password_wo_version` to select write-only authentication. Increment the revision
+for each credential update. See the [write-only credentials guide](../../docs/write-only-credentials.md)
+for caller composition, rotation, authentication constraints, and migration limits.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.16 |
-| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.51 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.62 |
 | <a name="requirement_telemetry"></a> [telemetry](#requirement\_telemetry) | >= 0.2.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.51 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.62 |
 
 ## Modules
 
@@ -72,7 +79,9 @@ When upgrading, remove the `vpc_id` argument from module calls. If the subnet gr
 | <a name="input_node_size"></a> [node\_size](#input\_node\_size) | (Optional) The number of cache nodes (primary and replicas) for this ElastiCache Redis cluster will have. If Multi-AZ is enabled, this value must be at least 2. Updates will occur before other modifications. Defaults to `1`. Ignored when `cluster_mode.state` is `ENABLED`. In that case, use `cluster_mode.shard_size` and `cluster_mode.replicas` to specify the number of shards and replicas for the cluster. | `number` | `1` | no |
 | <a name="input_parameter_group"></a> [parameter\_group](#input\_parameter\_group) | (Optional) The name of the parameter group to associate with the ElastiCache Redis cluster. Only required if `default_parameter_group.enabled` is `false`. If this argument is omitted, the default cache parameter group for the specified engine is used. To enable `cluster_mode`, use a parameter group that has the parameter `cluster-enabled` set to `true`. | `string` | `null` | no |
 | <a name="input_password"></a> [password](#input\_password) | (Optional) Password used to access a password protected ElastiCache Redis cluster. Can be specified only if `encryption_in_transit.enabled` is `true`. | `string` | `""` | no |
-| <a name="input_password_update_strategy"></a> [password\_update\_strategy](#input\_password\_update\_strategy) | (Optional) Strategy used when modifying `password` on an existing replication group. Not used during initial create. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. If value is `DELETE` then `password` must be omitted. | `string` | `"ROTATE"` | no |
+| <a name="input_password_update_strategy"></a> [password\_update\_strategy](#input\_password\_update\_strategy) | (Optional) Strategy used when modifying `password` or `password_wo` on an existing replication group. Not used during initial create. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. Increment `password_wo_version` when switching write-only authentication from ROTATE to SET, even with the same secret. If value is `DELETE` then `password`, `password_wo`, and `password_wo_version` must be omitted. | `string` | `"ROTATE"` | no |
+| <a name="input_password_wo"></a> [password\_wo](#input\_password\_wo) | (Optional) Ephemeral write-only password, 16 to 128 characters long. Must be supplied together with `password_wo_version`. Cannot be combined with legacy passwords. | `string` | `null` | no |
+| <a name="input_password_wo_version"></a> [password\_wo\_version](#input\_password\_wo\_version) | (Optional) Positive integer revision selecting write-only authentication. Must be known at plan time. Increment it whenever the password changes; changing only the secret does not trigger rotation. | `number` | `null` | no |
 | <a name="input_port"></a> [port](#input\_port) | (Optional) The port number on which each of the cache nodes will accept connections. The default port is `6379`. | `number` | `6379` | no |
 | <a name="input_preferred_availability_zones"></a> [preferred\_availability\_zones](#input\_preferred\_availability\_zones) | (Optional) A list of AZs(Availability Zones) in which the ElastiCache Redis cluster nodes will be created. The order of the availability zones in the list is considered. The first item in the list will be the primary node. Ignored when updating. | `list(string)` | `[]` | no |
 | <a name="input_region"></a> [region](#input\_region) | (Optional) The region in which to create the module resources. If not provided, the module resources will be created in the provider's configured region. | `string` | `null` | no |

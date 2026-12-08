@@ -47,7 +47,7 @@ variable "authentication" {
   description = <<EOF
   (Optional) A configuration of authentication for this user. `authentication` as defined below.
     (Optional) `mode` - The authentication mode. Valid values are `iam`, `no-password-required`, and `password`. Defaults to `iam`.
-    (Optional) `passwords` - A set of passwords used for this user. You can create up to two passwords for each user. Required if `mode` is set to `password`.
+    (Optional) `passwords` - A set of passwords used for this user. You can create up to two passwords for each user. Required if `mode` is set to `password` and `password_wo_version` is not set. The write-only path supports a single password only.
   EOF
   type = object({
     mode      = optional(string, "iam")
@@ -65,8 +65,42 @@ variable "authentication" {
     error_message = "Valkey users must use password or IAM authentication."
   }
   validation {
-    condition     = !(var.authentication.mode == "password" && length(var.authentication.passwords) == 0)
-    error_message = "At least one password must be provided when `authentication.mode` is set to `password`."
+    condition     = !(var.authentication.mode == "password" && length(var.authentication.passwords) == 0 && var.password_wo_version == null)
+    error_message = "Provide legacy passwords or write-only authentication when `authentication.mode` is set to `password`."
+  }
+  validation {
+    condition     = var.password_wo_version == null || (var.authentication.mode == "password" && length(var.authentication.passwords) == 0)
+    error_message = "Write-only authentication requires `authentication.mode = password` and empty `authentication.passwords`."
+  }
+}
+
+variable "password_wo" {
+  description = "(Optional) Ephemeral write-only password, 16 to 128 characters long. Must be supplied together with `password_wo_version`. Cannot be combined with legacy passwords."
+  type        = string
+  default     = null
+  nullable    = true
+  sensitive   = true
+  ephemeral   = true
+
+  validation {
+    condition     = (var.password_wo != null) == (var.password_wo_version != null)
+    error_message = "`password_wo` and `password_wo_version` must be supplied together."
+  }
+  validation {
+    condition     = var.password_wo == null ? true : length(var.password_wo) >= 16 && length(var.password_wo) <= 128
+    error_message = "`password_wo` must contain from 16 to 128 characters."
+  }
+}
+
+variable "password_wo_version" {
+  description = "(Optional) Positive integer revision selecting write-only authentication. Must be known at plan time. Increment it whenever the password changes; changing only the secret does not trigger rotation."
+  type        = number
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.password_wo_version == null ? true : var.password_wo_version > 0 && floor(var.password_wo_version) == var.password_wo_version
+    error_message = "`password_wo_version` must be a positive integer."
   }
 }
 

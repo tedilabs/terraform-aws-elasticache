@@ -41,12 +41,19 @@ resource "aws_elasticache_user" "this" {
 
   access_string = var.access_string
 
-  authentication_mode {
-    type = var.authentication.mode
-    passwords = (var.authentication.mode == "password"
-      ? var.authentication.passwords
-      : null
-    )
+  passwords_wo         = var.password_wo
+  passwords_wo_version = var.password_wo_version
+
+  dynamic "authentication_mode" {
+    for_each = var.password_wo_version != null ? [] : [var.authentication]
+
+    content {
+      type = authentication_mode.value.mode
+      passwords = (authentication_mode.value.mode == "password"
+        ? authentication_mode.value.passwords
+        : null
+      )
+    }
   }
 
   tags = merge(

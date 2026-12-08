@@ -104,7 +104,9 @@ resource "aws_elasticache_replication_group" "this" {
 
   ## Auth
   auth_token                 = length(var.password) > 0 ? var.password : null
-  auth_token_update_strategy = length(var.password) > 0 || var.password_update_strategy == "DELETE" ? var.password_update_strategy : null
+  auth_token_wo              = var.password_wo
+  auth_token_wo_version      = var.password_wo_version
+  auth_token_update_strategy = length(var.password) > 0 || var.password_wo_version != null || var.password_update_strategy == "DELETE" ? var.password_update_strategy : null
   user_group_ids             = length(var.user_groups) > 0 ? var.user_groups : null
 
 

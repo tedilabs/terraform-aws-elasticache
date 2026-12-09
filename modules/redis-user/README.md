@@ -10,20 +10,27 @@ When upgrading an existing user, explicitly set `authentication.mode` if you wan
 
 The user ID defaults to `{engine}-{name}`, so a Redis user and a Valkey user can share the same username. IAM users default to `name` instead, because IAM authentication requires the user ID and username to be identical. Changing the user ID replaces the user. When upgrading a `password` or `no-password-required` user created by an earlier version, set `id` to its `name` to keep it.
 
+## Write-only credentials
+
+Use the sensitive, ephemeral `password_wo` input together with a positive integer
+`password_wo_version` to select write-only authentication. Increment the revision
+for each credential update. See the [write-only credentials guide](../../docs/write-only-credentials.md)
+for caller composition, rotation, authentication constraints, and migration limits.
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.16 |
-| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.33 |
+| <a name="requirement_aws"></a> [aws](#requirement\_aws) | >= 6.41 |
 | <a name="requirement_telemetry"></a> [telemetry](#requirement\_telemetry) | >= 0.2.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.33 |
+| <a name="provider_aws"></a> [aws](#provider\_aws) | >= 6.41 |
 
 ## Modules
 
@@ -43,10 +50,12 @@ The user ID defaults to `{engine}-{name}`, so a Redis user and a Valkey user can
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_name"></a> [name](#input\_name) | (Required) The username of the ElastiCache user. It can have up to 40 characters, and must begin with a letter. It should not end with a hyphen or contain two consecutive hyphens. Valid characters: A-Z, a-z, 0-9, and - (hyphen). | `string` | n/a | yes |
 | <a name="input_access_string"></a> [access\_string](#input\_access\_string) | (Optional) Access permissions string used for this user. Defaults to `off -@all`. | `string` | `"off -@all"` | no |
-| <a name="input_authentication"></a> [authentication](#input\_authentication) | (Optional) A configuration of authentication for this user. `authentication` as defined below.<br/>    (Optional) `mode` - The authentication mode. Valid values are `iam`, `no-password-required`, and `password`. Defaults to `iam`.<br/>    (Optional) `passwords` - A set of passwords used for this user. You can create up to two passwords for each user. Required if `mode` is set to `password`. | <pre>object({<br/>    mode      = optional(string, "iam")<br/>    passwords = optional(set(string), [])<br/>  })</pre> | `{}` | no |
+| <a name="input_authentication"></a> [authentication](#input\_authentication) | (Optional) A configuration of authentication for this user. `authentication` as defined below.<br/>    (Optional) `mode` - The authentication mode. Valid values are `iam`, `no-password-required`, and `password`. Defaults to `iam`.<br/>    (Optional) `passwords` - A set of passwords used for this user. You can create up to two passwords for each user. Required if `mode` is set to `password` and `password_wo_version` is not set. The write-only path supports a single password only. | <pre>object({<br/>    mode      = optional(string, "iam")<br/>    passwords = optional(set(string), [])<br/>  })</pre> | `{}` | no |
 | <a name="input_engine"></a> [engine](#input\_engine) | (Optional) The cache engine for the ElastiCache user. Valid values are `redis` and `valkey`. Defaults to `valkey`. | `string` | `"valkey"` | no |
 | <a name="input_id"></a> [id](#input\_id) | (Optional) The ID of the ElastiCache user. It can have up to 40 characters, and must begin with a letter. It should not end with a hyphen or contain two consecutive hyphens. Valid characters: A-Z, a-z, 0-9, and - (hyphen). If not provided, defaults to `{engine}-{name}`, or to `name` when `authentication.mode` is `iam` because IAM-enabled users require the same user ID and username. | `string` | `null` | no |
 | <a name="input_module_tags_enabled"></a> [module\_tags\_enabled](#input\_module\_tags\_enabled) | (Optional) Whether to create AWS Resource Tags for the module information. | `bool` | `true` | no |
+| <a name="input_password_wo"></a> [password\_wo](#input\_password\_wo) | (Optional) Ephemeral write-only password, 16 to 128 characters long. Must be supplied together with `password_wo_version`. Cannot be combined with legacy passwords. | `string` | `null` | no |
+| <a name="input_password_wo_version"></a> [password\_wo\_version](#input\_password\_wo\_version) | (Optional) Positive integer revision selecting write-only authentication. Must be known at plan time. Increment it whenever the password changes; changing only the secret does not trigger rotation. | `number` | `null` | no |
 | <a name="input_region"></a> [region](#input\_region) | (Optional) The region in which to create the module resources. If not provided, the module resources will be created in the provider's configured region. | `string` | `null` | no |
 | <a name="input_resource_group"></a> [resource\_group](#input\_resource\_group) | (Optional) A configuration of Resource Group for this module. `resource_group` as defined below.<br/>    (Optional) `enabled` - Whether to create Resource Group to find and group AWS resources which are created by this module. Defaults to `true`.<br/>    (Optional) `name` - The name of Resource Group. A Resource Group name can have a maximum of 127 characters, including letters, numbers, hyphens, dots, and underscores. The name cannot start with `AWS` or `aws`. If not provided, a name will be generated using the module name and instance name.<br/>    (Optional) `description` - The description of Resource Group. Defaults to `Managed by Terraform.`. | <pre>object({<br/>    enabled     = optional(bool, true)<br/>    name        = optional(string, "")<br/>    description = optional(string, "Managed by Terraform.")<br/>  })</pre> | `{}` | no |
 | <a name="input_tags"></a> [tags](#input\_tags) | (Optional) A map of tags to add to all resources. | `map(string)` | `{}` | no |

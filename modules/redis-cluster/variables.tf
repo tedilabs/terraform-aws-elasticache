@@ -321,10 +321,11 @@ variable "encryption_at_rest" {
   nullable = false
 
   validation {
-    condition = anytrue([
-      var.encryption_at_rest.kms_key == null,
-      var.encryption_at_rest.kms_key != null && startswith(var.encryption_at_rest.kms_key, "arn:aws")
-    ])
+    condition = var.encryption_at_rest.kms_key == null || try(
+      provider::aws::arn_parse(var.encryption_at_rest.kms_key).service == "kms" &&
+      can(regex("^(key|alias)/.+$", provider::aws::arn_parse(var.encryption_at_rest.kms_key).resource)),
+      false,
+    )
     error_message = "When `encryption_at_rest.kms_key` is specified, it must be a valid ARN of the KMS key."
   }
 }

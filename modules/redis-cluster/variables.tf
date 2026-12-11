@@ -93,8 +93,8 @@ variable "cluster_mode" {
      - `ENABLED` - Cluster mode enabled with multiple shards and replicas.
      - `DISABLED` - Cluster mode disabled with a single shard and optional replicas.
      - `COMPATIBLE` - Cluster mode enabled with a single shard and optional replicas. This mode allows for easier migration to cluster mode in the future by enabling cluster mode features while maintaining a single shard configuration.
-    (Optional) `shard_size` - The number of shards in this cluster. Changing this number will trigger a resizing operation before other settings modifications. Valid value is from `1` to `500`. Defaults to `3`.
-    (Optional) `replicas` - The number of replicas for each shard. Changing this number will trigger a resizing operation before other settings modifications. Must be greater than or equal to `0`. The default AWS limit is `5`; higher values require a quota increase. Defaults to `2`.
+    (Optional) `shard_size` - The number of shards in this cluster. Valid value is from `1` to `500`. Defaults to `3`. Changes after the cluster is created are ignored, because `auto_scaling` changes the number of shards outside of Terraform. To change the number of shards of an existing cluster, use `auto_scaling` or the ElastiCache console or API.
+    (Optional) `replicas` - The number of replicas for each shard. Must be greater than or equal to `0`. The default AWS limit is `5`; higher values require a quota increase. Defaults to `2`. Without `shard_configurations`, changes after the cluster is created are ignored, because `auto_scaling` changes the number of replicas outside of Terraform. To change the number of replicas of an existing cluster, use `auto_scaling` or the ElastiCache console or API.
     (Optional) `shard_configurations` - A configurations for shard customization. Can be specified only if `shard_size` is set. Each block of `shard_configurations` as defined below.
        (Required) `id` - The ID for the shard. The shard ID is a 1 to 4 character alphanumeric string.
        (Required) `slots` - The keyspace for this shard. Format is start-end (e.g., 0-5460).
@@ -522,6 +522,232 @@ variable "global_datastore" {
   })
   default  = {}
   nullable = false
+}
+
+variable "auto_scaling" {
+  description = <<EOF
+  (Optional) A configuration for auto scaling of the ElastiCache Redis cluster with Application Auto Scaling. Auto scaling changes the number of shards and replicas outside of Terraform, so changes to `cluster_mode.shard_size` and `cluster_mode.replicas` are ignored after the cluster is created. When a scaling policy is created, ElastiCache scales the cluster into the range of `min_capacity` and `max_capacity`. Auto scaling requires `cluster_mode.state` of `ENABLED` without `cluster_mode.shard_configurations`, Valkey 7.2 or later or Redis OSS 6.0 or later (7.0.7 or later for data tiering node types), and a node type of the `r8g`, `r8gd`, `r7g`, `r7gd`, `r6g`, `r6gd`, `r5`, `m8g`, `m7g`, `m6g`, `m5`, `c8gn` or `c7gn` family in the `large`, `xlarge` or `2xlarge` size. Auto scaling is not supported for clusters in Global Datastore, Outposts or Local Zones. `auto_scaling` as defined below.
+    (Optional) `shards` - A configuration for auto scaling of the number of shards. Scaling adds or removes shards like online resharding. `shards` as defined below.
+      (Optional) `enabled` - Whether to enable auto scaling of the number of shards. Defaults to `false`.
+      (Optional) `min_capacity` - The minimum number of shards. Required if `enabled` is `true`. Valid values are from `1` to `250`.
+      (Optional) `max_capacity` - The maximum number of shards. Required if `enabled` is `true`. Must be greater than or equal to `min_capacity`. Valid values are from `1` to `250`.
+      (Optional) `target_tracking_policies` - A list of target tracking scaling policies to keep a metric at the target value. Scaling out happens if any of the policies requires it, and scaling in happens only if all of the policies with scale-in enabled allow it. Each item of `target_tracking_policies` as defined below.
+        (Required) `name` - The name of the scaling policy. Must be unique in `target_tracking_policies`.
+        (Required) `metric` - The predefined metric to track. Each metric can be used in only one policy. Valid values are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`.
+          - `PRIMARY_ENGINE_CPU` - The average `EngineCPUUtilization` of the primary nodes (`ElastiCachePrimaryEngineCPUUtilization`).
+          - `DATABASE_MEMORY` - The average `DatabaseMemoryUsageCountedForEvictPercentage` (`ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage`). Not supported for data tiering node types.
+          - `DATABASE_CAPACITY` - The average `DatabaseCapacityUsageCountedForEvictPercentage`, which includes the SSD usage of data tiering node types (`ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage`). Works best with the `maxmemory-policy` parameter of `noeviction`.
+        (Required) `target_value` - The target value of the metric, in percent. Valid values are from `35` to `70`.
+        (Optional) `scale_in` - The configuration for the scale-in of the policy. `scale_in` as defined below.
+          (Optional) `enabled` - Whether the policy can scale in. If `false`, the policy only scales out. Defaults to `true`.
+          (Optional) `cooldown_period` - The amount of time, in seconds, after a scale-in activity completes before another scale-in activity can start. If not provided, `900` is used.
+        (Optional) `scale_out` - The configuration for the scale-out of the policy. `scale_out` as defined below.
+          (Optional) `cooldown_period` - The amount of time, in seconds, after a scale-out activity completes before another scale-out activity can start. If not provided, `600` is used.
+      (Optional) `scheduled_actions` - A list of scheduled actions to change `min_capacity` and `max_capacity` at the scheduled time. Terraform reverts the range changed by a scheduled action on the next apply. Each item of `scheduled_actions` as defined below.
+        (Required) `name` - The name of the scheduled action. Must be unique in `scheduled_actions`.
+        (Required) `schedule` - The schedule of the action. Supports `at(yyyy-mm-ddThh:mm:ss)` for a one-time action, `rate(value unit)` and `cron(fields)` for a recurring action.
+        (Optional) `timezone` - The time zone of `at()` and `cron()` expressions in `schedule`, such as `Asia/Seoul`. Cannot be set with `start_time` or `end_time`. If not provided, `UTC` is used.
+        (Optional) `start_time` - The date and time to start the recurring schedule, in RFC 3339 format such as `2026-01-01T00:00:00Z`. Cannot be set with `timezone`.
+        (Optional) `end_time` - The date and time to end the recurring schedule, in RFC 3339 format such as `2026-01-01T00:00:00Z`. Cannot be set with `timezone`.
+        (Optional) `min_capacity` - The minimum number of shards to set at the scheduled time. At least one of `min_capacity` or `max_capacity` is required. Valid values are from `1` to `250`.
+        (Optional) `max_capacity` - The maximum number of shards to set at the scheduled time. At least one of `min_capacity` or `max_capacity` is required. Valid values are from `1` to `250`.
+    (Optional) `replicas` - A configuration for auto scaling of the number of replicas for each shard. Scaling adds or removes replicas uniformly across all shards. Not supported if the `reserved-memory-percent` parameter is less than `25`. `replicas` as defined below.
+      (Optional) `enabled` - Whether to enable auto scaling of the number of replicas. Defaults to `false`.
+      (Optional) `min_capacity` - The minimum number of replicas for each shard. Required if `enabled` is `true`. Valid values are from `1` to `5`.
+      (Optional) `max_capacity` - The maximum number of replicas for each shard. Required if `enabled` is `true`. Must be greater than or equal to `min_capacity`. Valid values are from `1` to `5`.
+      (Optional) `target_tracking_policies` - A list of target tracking scaling policies to keep a metric at the target value. Scaling out happens if any of the policies requires it, and scaling in happens only if all of the policies with scale-in enabled allow it. Each item of `target_tracking_policies` as defined below.
+        (Required) `name` - The name of the scaling policy. Must be unique in `target_tracking_policies`.
+        (Required) `metric` - The predefined metric to track. Each metric can be used in only one policy. Valid value is `REPLICA_ENGINE_CPU`.
+          - `REPLICA_ENGINE_CPU` - The average `EngineCPUUtilization` of the replica nodes (`ElastiCacheReplicaEngineCPUUtilization`).
+        (Required) `target_value` - The target value of the metric, in percent. Valid values are from `35` to `70`.
+        (Optional) `scale_in` - The configuration for the scale-in of the policy. `scale_in` as defined below.
+          (Optional) `enabled` - Whether the policy can scale in. If `false`, the policy only scales out. Defaults to `true`.
+          (Optional) `cooldown_period` - The amount of time, in seconds, after a scale-in activity completes before another scale-in activity can start. If not provided, `900` is used.
+        (Optional) `scale_out` - The configuration for the scale-out of the policy. `scale_out` as defined below.
+          (Optional) `cooldown_period` - The amount of time, in seconds, after a scale-out activity completes before another scale-out activity can start. If not provided, `600` is used.
+      (Optional) `scheduled_actions` - A list of scheduled actions to change `min_capacity` and `max_capacity` at the scheduled time. Terraform reverts the range changed by a scheduled action on the next apply. Each item of `scheduled_actions` as defined below.
+        (Required) `name` - The name of the scheduled action. Must be unique in `scheduled_actions`.
+        (Required) `schedule` - The schedule of the action. Supports `at(yyyy-mm-ddThh:mm:ss)` for a one-time action, `rate(value unit)` and `cron(fields)` for a recurring action.
+        (Optional) `timezone` - The time zone of `at()` and `cron()` expressions in `schedule`, such as `Asia/Seoul`. Cannot be set with `start_time` or `end_time`. If not provided, `UTC` is used.
+        (Optional) `start_time` - The date and time to start the recurring schedule, in RFC 3339 format such as `2026-01-01T00:00:00Z`. Cannot be set with `timezone`.
+        (Optional) `end_time` - The date and time to end the recurring schedule, in RFC 3339 format such as `2026-01-01T00:00:00Z`. Cannot be set with `timezone`.
+        (Optional) `min_capacity` - The minimum number of replicas for each shard to set at the scheduled time. At least one of `min_capacity` or `max_capacity` is required. Valid values are from `1` to `5`.
+        (Optional) `max_capacity` - The maximum number of replicas for each shard to set at the scheduled time. At least one of `min_capacity` or `max_capacity` is required. Valid values are from `1` to `5`.
+  EOF
+  type = object({
+    shards = optional(object({
+      enabled      = optional(bool, false)
+      min_capacity = optional(number)
+      max_capacity = optional(number)
+      target_tracking_policies = optional(list(object({
+        name         = string
+        metric       = string
+        target_value = number
+        scale_in = optional(object({
+          enabled         = optional(bool, true)
+          cooldown_period = optional(number)
+        }), {})
+        scale_out = optional(object({
+          cooldown_period = optional(number)
+        }), {})
+      })), [])
+      scheduled_actions = optional(list(object({
+        name         = string
+        schedule     = string
+        timezone     = optional(string)
+        start_time   = optional(string)
+        end_time     = optional(string)
+        min_capacity = optional(number)
+        max_capacity = optional(number)
+      })), [])
+    }), {})
+    replicas = optional(object({
+      enabled      = optional(bool, false)
+      min_capacity = optional(number)
+      max_capacity = optional(number)
+      target_tracking_policies = optional(list(object({
+        name         = string
+        metric       = string
+        target_value = number
+        scale_in = optional(object({
+          enabled         = optional(bool, true)
+          cooldown_period = optional(number)
+        }), {})
+        scale_out = optional(object({
+          cooldown_period = optional(number)
+        }), {})
+      })), [])
+      scheduled_actions = optional(list(object({
+        name         = string
+        schedule     = string
+        timezone     = optional(string)
+        start_time   = optional(string)
+        end_time     = optional(string)
+        min_capacity = optional(number)
+        max_capacity = optional(number)
+      })), [])
+    }), {})
+  })
+  default  = {}
+  nullable = false
+
+  validation {
+    condition = alltrue([
+      for scaling in [var.auto_scaling.shards, var.auto_scaling.replicas] :
+      scaling.min_capacity != null && scaling.max_capacity != null
+      if scaling.enabled
+    ])
+    error_message = "`min_capacity` and `max_capacity` of `auto_scaling.shards` and `auto_scaling.replicas` are required if `enabled` is `true`."
+  }
+  validation {
+    condition = alltrue([
+      for capacity in concat(
+        [var.auto_scaling.shards.min_capacity, var.auto_scaling.shards.max_capacity],
+        var.auto_scaling.shards.scheduled_actions[*].min_capacity,
+        var.auto_scaling.shards.scheduled_actions[*].max_capacity,
+      ) :
+      capacity >= 1 && capacity <= 250
+      if capacity != null
+    ])
+    error_message = "The capacities of `auto_scaling.shards`, including its `scheduled_actions`, must be from `1` to `250`."
+  }
+  validation {
+    condition = alltrue([
+      for capacity in concat(
+        [var.auto_scaling.replicas.min_capacity, var.auto_scaling.replicas.max_capacity],
+        var.auto_scaling.replicas.scheduled_actions[*].min_capacity,
+        var.auto_scaling.replicas.scheduled_actions[*].max_capacity,
+      ) :
+      capacity >= 1 && capacity <= 5
+      if capacity != null
+    ])
+    error_message = "The capacities of `auto_scaling.replicas`, including its `scheduled_actions`, must be from `1` to `5`."
+  }
+  validation {
+    condition = alltrue([
+      for policy in var.auto_scaling.shards.target_tracking_policies :
+      contains(keys(local.auto_scaling_shard_metrics), policy.metric)
+    ])
+    error_message = "Valid values for `metric` of `auto_scaling.shards.target_tracking_policies` are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`."
+  }
+  validation {
+    condition = alltrue([
+      for policy in var.auto_scaling.replicas.target_tracking_policies :
+      contains(keys(local.auto_scaling_replica_metrics), policy.metric)
+    ])
+    error_message = "Valid value for `metric` of `auto_scaling.replicas.target_tracking_policies` is `REPLICA_ENGINE_CPU`."
+  }
+  validation {
+    condition = alltrue([
+      for scaling in [var.auto_scaling.shards, var.auto_scaling.replicas] :
+      length(scaling.target_tracking_policies) == length(distinct(scaling.target_tracking_policies[*].metric))
+    ])
+    error_message = "Each `metric` can be used in only one of `target_tracking_policies` of `auto_scaling.shards` and `auto_scaling.replicas`."
+  }
+  validation {
+    condition = alltrue([
+      for policy in concat(var.auto_scaling.shards.target_tracking_policies, var.auto_scaling.replicas.target_tracking_policies) :
+      policy.target_value >= 35 && policy.target_value <= 70
+    ])
+    error_message = "`target_value` of `target_tracking_policies` must be from `35` to `70`."
+  }
+  validation {
+    condition = anytrue([
+      !local.is_data_tiering_type,
+      !contains(var.auto_scaling.shards.target_tracking_policies[*].metric, "DATABASE_MEMORY"),
+    ])
+    error_message = "`DATABASE_MEMORY` metric of `auto_scaling.shards.target_tracking_policies` is not supported for data tiering node types. Use `DATABASE_CAPACITY` instead."
+  }
+  validation {
+    condition = anytrue([
+      !var.auto_scaling.shards.enabled && !var.auto_scaling.replicas.enabled,
+      var.cluster_mode.state == "ENABLED",
+    ])
+    error_message = "Auto scaling requires `cluster_mode.state` to be `ENABLED`."
+  }
+  validation {
+    condition = anytrue([
+      !var.auto_scaling.shards.enabled && !var.auto_scaling.replicas.enabled,
+      length(var.cluster_mode.shard_configurations) == 0,
+    ])
+    error_message = "Auto scaling cannot be used with `cluster_mode.shard_configurations`. Auto scaling changes the shards, and the AWS provider replaces the cluster to restore the shard configurations."
+  }
+  validation {
+    condition = anytrue([
+      !var.auto_scaling.shards.enabled && !var.auto_scaling.replicas.enabled,
+      !var.global_datastore.enabled,
+    ])
+    error_message = "Auto scaling is not supported for clusters in Global Datastore."
+  }
+  validation {
+    condition = anytrue([
+      !var.auto_scaling.shards.enabled && !var.auto_scaling.replicas.enabled,
+      try(
+        tonumber(split(".", var.engine.version)[0]) * 100 + tonumber(split(".", var.engine.version)[1]) >= local.auto_scaling_min_engine_versions[var.engine.type],
+        false,
+      ),
+    ])
+    error_message = "Auto scaling requires Valkey 7.2 or later, or Redis OSS 6.0 or later. Data tiering node types require Redis OSS 7.0.7 or later."
+  }
+  validation {
+    condition = anytrue([
+      !var.auto_scaling.shards.enabled && !var.auto_scaling.replicas.enabled,
+      try(
+        contains(local.auto_scaling_node_families, split(".", var.node_instance_type)[1])
+        && contains(local.auto_scaling_node_sizes, split(".", var.node_instance_type)[2]),
+        false,
+      ),
+    ])
+    error_message = "Auto scaling requires a node type of the `r8g`, `r8gd`, `r7g`, `r7gd`, `r6g`, `r6gd`, `r5`, `m8g`, `m7g`, `m6g`, `m5`, `c8gn` or `c7gn` family in the `large`, `xlarge` or `2xlarge` size."
+  }
+  validation {
+    condition = anytrue([
+      !var.auto_scaling.replicas.enabled,
+      !var.default_parameter_group.enabled,
+      try(tonumber(lookup(var.default_parameter_group.parameters, "reserved-memory-percent", "25")) >= 25, true),
+    ])
+    error_message = "Auto scaling of replicas requires the `reserved-memory-percent` parameter of `default_parameter_group` to be `25` or greater."
+  }
 }
 
 variable "timeouts" {

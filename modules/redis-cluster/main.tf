@@ -180,4 +180,13 @@ resource "aws_elasticache_replication_group" "this" {
     local.module_tags,
     var.tags,
   )
+
+  lifecycle {
+    # INFO: Auto scaling changes the number of shards and replicas outside of
+    # Terraform, and `ignore_changes` cannot be conditional.
+    ignore_changes = [
+      num_node_groups,
+      replicas_per_node_group,
+    ]
+  }
 }

@@ -233,6 +233,30 @@ output "global_datastore" {
   }
 }
 
+output "auto_scaling" {
+  description = <<EOF
+  The configuration for auto scaling of the ElastiCache Redis cluster.
+    `shards` - The configuration for auto scaling of the number of shards.
+    `replicas` - The configuration for auto scaling of the number of replicas for each shard.
+  EOF
+  value = {
+    shards = {
+      enabled                  = var.auto_scaling.shards.enabled
+      min_capacity             = one(module.shard_auto_scaling[*].min_capacity)
+      max_capacity             = one(module.shard_auto_scaling[*].max_capacity)
+      target_tracking_policies = one(module.shard_auto_scaling[*].target_tracking_policies)
+      scheduled_actions        = one(module.shard_auto_scaling[*].scheduled_actions)
+    }
+    replicas = {
+      enabled                  = var.auto_scaling.replicas.enabled
+      min_capacity             = one(module.replica_auto_scaling[*].min_capacity)
+      max_capacity             = one(module.replica_auto_scaling[*].max_capacity)
+      target_tracking_policies = one(module.replica_auto_scaling[*].target_tracking_policies)
+      scheduled_actions        = one(module.replica_auto_scaling[*].scheduled_actions)
+    }
+  }
+}
+
 output "resource_group" {
   description = "The resource group created to manage resources in this module."
   value = merge(

@@ -28,10 +28,10 @@ No providers.
 | Name | Source | Version |
 | ---- | ------ | ------- |
 | <a name="module_cluster"></a> [cluster](#module\_cluster) | ../../modules/redis-cluster | n/a |
-| <a name="module_subnet_group"></a> [subnet\_group](#module\_subnet\_group) | tedilabs/network/aws//modules/subnet-group | ~> 1.2.0 |
+| <a name="module_subnet_group"></a> [subnet\_group](#module\_subnet\_group) | tedilabs/network/aws//modules/subnet-group | ~> 1.6.0 |
 | <a name="module_user"></a> [user](#module\_user) | ../../modules/redis-user | n/a |
 | <a name="module_user_group"></a> [user\_group](#module\_user\_group) | ../../modules/redis-user-group | n/a |
-| <a name="module_vpc"></a> [vpc](#module\_vpc) | tedilabs/network/aws//modules/vpc | ~> 1.2.0 |
+| <a name="module_vpc"></a> [vpc](#module\_vpc) | tedilabs/network/aws//modules/vpc | ~> 1.6.0 |
 
 ## Resources
 

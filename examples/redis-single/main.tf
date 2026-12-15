@@ -5,7 +5,7 @@ provider "aws" {
 
 module "vpc" {
   source  = "tedilabs/network/aws//modules/vpc"
-  version = "~> 1.2.0"
+  version = "~> 1.6.0"
 
   name = "test"
 
@@ -16,7 +16,7 @@ module "vpc" {
 
 module "subnet_group" {
   source  = "tedilabs/network/aws//modules/subnet-group"
-  version = "~> 1.2.0"
+  version = "~> 1.6.0"
 
   name   = "test-data-managed-elasticache"
   vpc_id = module.vpc.id

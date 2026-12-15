@@ -289,7 +289,7 @@ variable "password" {
 }
 
 variable "password_wo" {
-  description = "(Optional) Ephemeral write-only password, 16 to 128 characters long. Must be supplied together with `password_wo_version`. Cannot be combined with legacy passwords."
+  description = "(Optional) The write-only password used to access the ElastiCache Redis cluster. Must be between 16 and 128 characters in length. This argument is ephemeral and must be specified together with `password_wo_version`. Can be specified only if `encryption_in_transit.enabled` is `true`. Cannot be specified with `password` or `user_groups`."
   type        = string
   default     = null
   nullable    = true
@@ -307,7 +307,7 @@ variable "password_wo" {
 }
 
 variable "password_wo_version" {
-  description = "(Optional) Positive integer revision selecting write-only authentication. Must be known at plan time. Increment it whenever the password changes; changing only the secret does not trigger rotation."
+  description = "(Optional) The version number of the write-only password. Required if `password_wo` is specified. Must be a positive integer known at plan time. Increment this value to update the password."
   type        = number
   default     = null
   nullable    = true
@@ -331,7 +331,7 @@ variable "password_wo_version" {
 }
 
 variable "password_update_strategy" {
-  description = "(Optional) Strategy used when modifying `password` or `password_wo` on an existing replication group. Not used during initial create. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. Increment `password_wo_version` when switching write-only authentication from ROTATE to SET, even with the same secret. If value is `DELETE` then `password`, `password_wo`, and `password_wo_version` must be omitted."
+  description = "(Optional) The strategy to use when updating the password for an existing ElastiCache Redis cluster. Ignored when creating the cluster. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. If set to `DELETE`, omit `password`, `password_wo`, and `password_wo_version`. If `password_wo` is specified, increment `password_wo_version` when changing from `ROTATE` to `SET`, even if the password is unchanged."
   type        = string
   default     = "ROTATE"
   nullable    = false

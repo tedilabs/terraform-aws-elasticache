@@ -47,7 +47,7 @@ variable "authentication" {
   description = <<EOF
   (Optional) A configuration of authentication for this user. `authentication` as defined below.
     (Optional) `mode` - The authentication mode. Valid values are `iam`, `no-password-required`, and `password`. Defaults to `iam`.
-    (Optional) `passwords` - A set of passwords used for this user. You can create up to two passwords for each user. Required if `mode` is set to `password` and `password_wo_version` is not set. The write-only path supports a single password only.
+    (Optional) `passwords` - A set of up to two passwords for this user. Required if `mode` is set to `password` and `password_wo` is not specified.
   EOF
   type = object({
     mode      = optional(string, "iam")
@@ -75,7 +75,7 @@ variable "authentication" {
 }
 
 variable "password_wo" {
-  description = "(Optional) Ephemeral write-only password, 16 to 128 characters long. Must be supplied together with `password_wo_version`. Cannot be combined with legacy passwords."
+  description = "(Optional) A single write-only password for the ElastiCache user. Must be between 16 and 128 characters in length. This argument is ephemeral and must be specified together with `password_wo_version`. Can be specified only if `authentication.mode` is set to `password`. Cannot be specified with `authentication.passwords`."
   type        = string
   default     = null
   nullable    = true
@@ -93,7 +93,7 @@ variable "password_wo" {
 }
 
 variable "password_wo_version" {
-  description = "(Optional) Positive integer revision selecting write-only authentication. Must be known at plan time. Increment it whenever the password changes; changing only the secret does not trigger rotation."
+  description = "(Optional) The version number of the write-only password. Required if `password_wo` is specified. Must be a positive integer known at plan time. Increment this value to update the password."
   type        = number
   default     = null
   nullable    = true

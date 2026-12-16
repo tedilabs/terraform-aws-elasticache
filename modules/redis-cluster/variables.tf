@@ -288,8 +288,50 @@ variable "password" {
   }
 }
 
+variable "password_wo" {
+  description = "(Optional) The write-only password used to access the ElastiCache Redis cluster. Must be between 16 and 128 characters in length. This argument is ephemeral and must be specified together with `password_wo_version`. Can be specified only if `encryption_in_transit.enabled` is `true`. Cannot be specified with `password` or `user_groups`."
+  type        = string
+  default     = null
+  nullable    = true
+  sensitive   = true
+  ephemeral   = true
+
+  validation {
+    condition     = (var.password_wo != null) == (var.password_wo_version != null)
+    error_message = "`password_wo` and `password_wo_version` must be supplied together."
+  }
+  validation {
+    condition     = var.password_wo == null ? true : length(var.password_wo) >= 16 && length(var.password_wo) <= 128
+    error_message = "`password_wo` must contain from 16 to 128 characters."
+  }
+}
+
+variable "password_wo_version" {
+  description = "(Optional) The version number of the write-only password. Required if `password_wo` is specified. Must be a positive integer known at plan time. Increment this value to update the password."
+  type        = number
+  default     = null
+  nullable    = true
+
+  validation {
+    condition     = var.password_wo_version == null ? true : var.password_wo_version > 0 && floor(var.password_wo_version) == var.password_wo_version
+    error_message = "`password_wo_version` must be a positive integer."
+  }
+  validation {
+    condition     = var.password_wo_version == null || length(var.password) == 0
+    error_message = "`password` cannot be combined with write-only authentication."
+  }
+  validation {
+    condition     = var.password_wo_version == null || var.encryption_in_transit.enabled
+    error_message = "Write-only authentication requires `encryption_in_transit.enabled` to be `true`."
+  }
+  validation {
+    condition     = var.password_wo_version == null || length(var.user_groups) == 0
+    error_message = "Write-only authentication cannot be combined with `user_groups`."
+  }
+}
+
 variable "password_update_strategy" {
-  description = "(Optional) Strategy used when modifying `password` on an existing replication group. Not used during initial create. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. If value is `DELETE` then `password` must be omitted."
+  description = "(Optional) The strategy to use when updating the password for an existing ElastiCache Redis cluster. Ignored when creating the cluster. Valid values are `SET`, `ROTATE`, and `DELETE`. Defaults to `ROTATE`. If set to `DELETE`, omit `password`, `password_wo`, and `password_wo_version`. If `password_wo` is specified, increment `password_wo_version` when changing from `ROTATE` to `SET`, even if the password is unchanged."
   type        = string
   default     = "ROTATE"
   nullable    = false
@@ -297,6 +339,10 @@ variable "password_update_strategy" {
   validation {
     condition     = contains(["SET", "ROTATE", "DELETE"], var.password_update_strategy)
     error_message = "Valid values for `password_update_strategy` are `SET`, `ROTATE`, or `DELETE`."
+  }
+  validation {
+    condition     = var.password_update_strategy != "DELETE" || (length(var.password) == 0 && var.password_wo_version == null)
+    error_message = "DELETE requires omitting `password`, `password_wo`, and `password_wo_version`."
   }
 }
 

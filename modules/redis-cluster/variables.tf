@@ -185,10 +185,15 @@ variable "subnet_group" {
 }
 
 variable "preferred_availability_zones" {
-  description = "(Optional) A list of AZs(Availability Zones) in which the ElastiCache Redis cluster nodes will be created. The order of the availability zones in the list is considered. The first item in the list will be the primary node. Ignored when updating."
+  description = "(Optional) A list of AZs(Availability Zones) in which the ElastiCache Redis cluster nodes will be created. The order of the availability zones in the list is considered. The first item in the list will be the primary node. Ignored when updating. Cannot be combined with `cluster_mode.shard_configurations`; use `primary_availability_zone` and `secondary_availability_zones` of each shard instead."
   type        = list(string)
   default     = []
   nullable    = false
+
+  validation {
+    condition     = length(var.preferred_availability_zones) == 0 || length(var.cluster_mode.shard_configurations) == 0
+    error_message = "`preferred_availability_zones` cannot be combined with `cluster_mode.shard_configurations`."
+  }
 }
 
 variable "default_security_group" {

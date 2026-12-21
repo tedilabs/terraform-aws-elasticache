@@ -10,18 +10,6 @@ locals {
   }
   auto_scaling_node_families = ["r8g", "r8gd", "r7g", "r7gd", "r6g", "r6gd", "r5", "m8g", "m7g", "m6g", "m5", "c8gn", "c7gn"]
   auto_scaling_node_sizes    = ["large", "xlarge", "2xlarge"]
-
-  # Predefined metrics of target tracking scaling policies for each scalable dimension.
-  # https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Target.html
-  # https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/AutoScaling-Scaling-Policies-Replicas-Replicas.html
-  auto_scaling_shard_metrics = {
-    "PRIMARY_ENGINE_CPU" = "ElastiCachePrimaryEngineCPUUtilization"
-    "DATABASE_MEMORY"    = "ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage"
-    "DATABASE_CAPACITY"  = "ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage"
-  }
-  auto_scaling_replica_metrics = {
-    "REPLICA_ENGINE_CPU" = "ElastiCacheReplicaEngineCPUUtilization"
-  }
 }
 
 
@@ -54,7 +42,7 @@ module "shard_auto_scaling" {
       target_value = policy.target_value
       predefined_metric = (policy.metric != null
         ? {
-          type = local.auto_scaling_shard_metrics[policy.metric]
+          type = policy.metric
         }
         : null
       )
@@ -106,7 +94,7 @@ module "replica_auto_scaling" {
       target_value = policy.target_value
       predefined_metric = (policy.metric != null
         ? {
-          type = local.auto_scaling_replica_metrics[policy.metric]
+          type = policy.metric
         }
         : null
       )

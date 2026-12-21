@@ -588,10 +588,10 @@ variable "auto_scaling" {
         (Optional) `scheduled_scaling` - Whether to suspend the scaling activities of scheduled actions. Defaults to `false`.
       (Optional) `target_tracking_policies` - A list of target tracking scaling policies to keep a metric at the target value. Scaling out happens if any of the policies requires it, and scaling in happens only if all of the policies with scale-in enabled allow it. Each item of `target_tracking_policies` as defined below.
         (Required) `name` - The name of the scaling policy. Must be unique in `target_tracking_policies`.
-        (Optional) `metric` - The predefined metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. Each metric can be used in only one policy. Valid values are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`.
-          - `PRIMARY_ENGINE_CPU` - The average `EngineCPUUtilization` of the primary nodes (`ElastiCachePrimaryEngineCPUUtilization`).
-          - `DATABASE_MEMORY` - The average `DatabaseMemoryUsageCountedForEvictPercentage` (`ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage`). Not supported for data tiering node types.
-          - `DATABASE_CAPACITY` - The average `DatabaseCapacityUsageCountedForEvictPercentage`, which includes the SSD usage of data tiering node types (`ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage`). Works best with the `maxmemory-policy` parameter of `noeviction`.
+        (Optional) `metric` - The predefined metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. Each metric can be used in only one policy. Valid values are `ElastiCachePrimaryEngineCPUUtilization`, `ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage` and `ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage`.
+          - `ElastiCachePrimaryEngineCPUUtilization` - The average `EngineCPUUtilization` of the primary nodes.
+          - `ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage` - The average `DatabaseMemoryUsageCountedForEvictPercentage`. Not supported for data tiering node types.
+          - `ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage` - The average `DatabaseCapacityUsageCountedForEvictPercentage`, which includes the SSD usage of data tiering node types. Works best with the `maxmemory-policy` parameter of `noeviction`.
         (Required) `target_value` - The target value of the metric. With `metric`, the value is in percent, and valid values are from `35` to `70`.
         (Optional) `custom_metric` - The CloudWatch metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The metric must change in inverse proportion to the number of shards. `custom_metric` as defined below.
           (Required) `namespace` - The namespace of the metric.
@@ -630,8 +630,8 @@ variable "auto_scaling" {
       (Optional) `suspension` - The configuration to suspend the scaling activities of the number of replicas. The same as `suspension` of `shards`.
       (Optional) `target_tracking_policies` - A list of target tracking scaling policies to keep a metric at the target value. Scaling out happens if any of the policies requires it, and scaling in happens only if all of the policies with scale-in enabled allow it. Each item of `target_tracking_policies` as defined below.
         (Required) `name` - The name of the scaling policy. Must be unique in `target_tracking_policies`.
-        (Optional) `metric` - The predefined metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. Each metric can be used in only one policy. Valid value is `REPLICA_ENGINE_CPU`.
-          - `REPLICA_ENGINE_CPU` - The average `EngineCPUUtilization` of the replica nodes (`ElastiCacheReplicaEngineCPUUtilization`).
+        (Optional) `metric` - The predefined metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. Each metric can be used in only one policy. Valid value is `ElastiCacheReplicaEngineCPUUtilization`.
+          - `ElastiCacheReplicaEngineCPUUtilization` - The average `EngineCPUUtilization` of the replica nodes.
         (Required) `target_value` - The target value of the metric. With `metric`, the value is in percent, and valid values are from `35` to `70`.
         (Optional) `custom_metric` - The CloudWatch metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The metric must change in inverse proportion to the number of replicas. The same as `custom_metric` of `shards.target_tracking_policies`.
         (Optional) `custom_metric_data_queries` - A list of CloudWatch metric data queries to track the result of a metric math expression. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The final expression must return a single time series that changes in inverse proportion to the number of replicas. Each item is the same as an item of `custom_metric_data_queries` of `shards.target_tracking_policies`.
@@ -758,14 +758,6 @@ variable "auto_scaling" {
 
   validation {
     condition = alltrue([
-      for scaling in [var.auto_scaling.shards, var.auto_scaling.replicas] :
-      scaling.min_capacity != null && scaling.max_capacity != null
-      if scaling.enabled
-    ])
-    error_message = "`min_capacity` and `max_capacity` of `auto_scaling.shards` and `auto_scaling.replicas` are required if `enabled` is `true`."
-  }
-  validation {
-    condition = alltrue([
       for capacity in concat(
         [var.auto_scaling.shards.min_capacity, var.auto_scaling.shards.max_capacity],
         var.auto_scaling.shards.scheduled_actions[*].min_capacity,
@@ -790,30 +782,19 @@ variable "auto_scaling" {
   }
   validation {
     condition = alltrue([
-      for policy in concat(var.auto_scaling.shards.target_tracking_policies, var.auto_scaling.replicas.target_tracking_policies) :
-      length([
-        for metric in [policy.metric, policy.custom_metric, policy.custom_metric_data_queries] :
-        metric
-        if metric != null
-      ]) == 1
-    ])
-    error_message = "Each of `target_tracking_policies` of `auto_scaling.shards` and `auto_scaling.replicas` requires exactly one of `metric`, `custom_metric` or `custom_metric_data_queries`."
-  }
-  validation {
-    condition = alltrue([
       for policy in var.auto_scaling.shards.target_tracking_policies :
-      contains(keys(local.auto_scaling_shard_metrics), policy.metric)
+      contains(["ElastiCachePrimaryEngineCPUUtilization", "ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage", "ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage"], policy.metric)
       if policy.metric != null
     ])
-    error_message = "Valid values for `metric` of `auto_scaling.shards.target_tracking_policies` are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`."
+    error_message = "Valid values for `metric` of `auto_scaling.shards.target_tracking_policies` are `ElastiCachePrimaryEngineCPUUtilization`, `ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage` and `ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage`."
   }
   validation {
     condition = alltrue([
       for policy in var.auto_scaling.replicas.target_tracking_policies :
-      contains(keys(local.auto_scaling_replica_metrics), policy.metric)
+      policy.metric == "ElastiCacheReplicaEngineCPUUtilization"
       if policy.metric != null
     ])
-    error_message = "Valid value for `metric` of `auto_scaling.replicas.target_tracking_policies` is `REPLICA_ENGINE_CPU`."
+    error_message = "Valid value for `metric` of `auto_scaling.replicas.target_tracking_policies` is `ElastiCacheReplicaEngineCPUUtilization`."
   }
   validation {
     condition = alltrue([
@@ -833,9 +814,9 @@ variable "auto_scaling" {
   validation {
     condition = anytrue([
       !local.is_data_tiering_type,
-      !contains(var.auto_scaling.shards.target_tracking_policies[*].metric, "DATABASE_MEMORY"),
+      !contains(var.auto_scaling.shards.target_tracking_policies[*].metric, "ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage"),
     ])
-    error_message = "`DATABASE_MEMORY` metric of `auto_scaling.shards.target_tracking_policies` is not supported for data tiering node types. Use `DATABASE_CAPACITY` instead."
+    error_message = "`ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage` metric of `auto_scaling.shards.target_tracking_policies` is not supported for data tiering node types. Use `ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage` instead."
   }
   validation {
     condition = anytrue([

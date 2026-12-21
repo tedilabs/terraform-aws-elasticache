@@ -244,6 +244,7 @@ output "auto_scaling" {
       enabled                  = var.auto_scaling.shards.enabled
       min_capacity             = one(module.shard_auto_scaling[*].min_capacity)
       max_capacity             = one(module.shard_auto_scaling[*].max_capacity)
+      suspension               = one(module.shard_auto_scaling[*].suspension)
       target_tracking_policies = one(module.shard_auto_scaling[*].target_tracking_policies)
       scheduled_actions        = one(module.shard_auto_scaling[*].scheduled_actions)
     }
@@ -251,6 +252,7 @@ output "auto_scaling" {
       enabled                  = var.auto_scaling.replicas.enabled
       min_capacity             = one(module.replica_auto_scaling[*].min_capacity)
       max_capacity             = one(module.replica_auto_scaling[*].max_capacity)
+      suspension               = one(module.replica_auto_scaling[*].suspension)
       target_tracking_policies = one(module.replica_auto_scaling[*].target_tracking_policies)
       scheduled_actions        = one(module.replica_auto_scaling[*].scheduled_actions)
     }

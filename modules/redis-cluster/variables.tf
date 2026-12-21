@@ -582,13 +582,34 @@ variable "auto_scaling" {
       (Optional) `enabled` - Whether to enable auto scaling of the number of shards. Defaults to `false`.
       (Optional) `min_capacity` - The minimum number of shards. Required if `enabled` is `true`. Valid values are from `1` to `250`.
       (Optional) `max_capacity` - The maximum number of shards. Required if `enabled` is `true`. Must be greater than or equal to `min_capacity`. Valid values are from `1` to `250`.
+      (Optional) `suspension` - The configuration to suspend the scaling activities of the number of shards, for example during maintenance or an incident. `suspension` as defined below.
+        (Optional) `scale_in` - Whether to suspend the scale-in activities triggered by scaling policies. Defaults to `false`.
+        (Optional) `scale_out` - Whether to suspend the scale-out activities triggered by scaling policies. Defaults to `false`.
+        (Optional) `scheduled_scaling` - Whether to suspend the scaling activities of scheduled actions. Defaults to `false`.
       (Optional) `target_tracking_policies` - A list of target tracking scaling policies to keep a metric at the target value. Scaling out happens if any of the policies requires it, and scaling in happens only if all of the policies with scale-in enabled allow it. Each item of `target_tracking_policies` as defined below.
         (Required) `name` - The name of the scaling policy. Must be unique in `target_tracking_policies`.
-        (Required) `metric` - The predefined metric to track. Each metric can be used in only one policy. Valid values are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`.
+        (Optional) `metric` - The predefined metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. Each metric can be used in only one policy. Valid values are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`.
           - `PRIMARY_ENGINE_CPU` - The average `EngineCPUUtilization` of the primary nodes (`ElastiCachePrimaryEngineCPUUtilization`).
           - `DATABASE_MEMORY` - The average `DatabaseMemoryUsageCountedForEvictPercentage` (`ElastiCacheDatabaseMemoryUsageCountedForEvictPercentage`). Not supported for data tiering node types.
           - `DATABASE_CAPACITY` - The average `DatabaseCapacityUsageCountedForEvictPercentage`, which includes the SSD usage of data tiering node types (`ElastiCacheDatabaseCapacityUsageCountedForEvictPercentage`). Works best with the `maxmemory-policy` parameter of `noeviction`.
-        (Required) `target_value` - The target value of the metric, in percent. Valid values are from `35` to `70`.
+        (Required) `target_value` - The target value of the metric. With `metric`, the value is in percent, and valid values are from `35` to `70`.
+        (Optional) `custom_metric` - The CloudWatch metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The metric must change in inverse proportion to the number of shards. `custom_metric` as defined below.
+          (Required) `namespace` - The namespace of the metric.
+          (Required) `name` - The name of the metric.
+          (Optional) `dimensions` - A map of the dimensions of the metric. Defaults to `{}`.
+          (Optional) `statistic` - The statistic of the metric. Valid values are `Average`, `Minimum`, `Maximum`, `SampleCount` and `Sum`. Defaults to `Average`.
+          (Optional) `unit` - The unit of the metric. If provided, must match the unit of the published metric.
+        (Optional) `custom_metric_data_queries` - A list of CloudWatch metric data queries to track the result of a metric math expression. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The final expression must return a single time series that changes in inverse proportion to the number of shards. Each item of `custom_metric_data_queries` as defined below.
+          (Required) `id` - A short name of the query, unique in the policy, to refer to the query in `expression`. Must start with a lowercase letter, and contain only letters, numbers and underscores.
+          (Optional) `expression` - A math expression on the other queries, such as `m1 / m2`. Exactly one of `expression` or `metric` is required.
+          (Optional) `metric` - The CloudWatch metric to query. Exactly one of `expression` or `metric` is required. `metric` as defined below.
+            (Required) `namespace` - The namespace of the metric.
+            (Required) `name` - The name of the metric.
+            (Optional) `dimensions` - A map of the dimensions of the metric. Defaults to `{}`.
+            (Required) `statistic` - The statistic of the metric, such as `Average` and `Sum`.
+            (Optional) `unit` - The unit of the metric. If provided, must match the unit of the published metric.
+          (Optional) `label` - A human-readable label of the query.
+          (Optional) `return_data` - Whether the query returns the data of the metric to track. With math expressions, set `true` only for the final expression and `false` for the others. Defaults to `true`.
         (Optional) `scale_in` - The configuration for the scale-in of the policy. `scale_in` as defined below.
           (Optional) `enabled` - Whether the policy can scale in. If `false`, the policy only scales out. Defaults to `true`.
           (Optional) `cooldown_period` - The amount of time, in seconds, after a scale-in activity completes before another scale-in activity can start. If not provided, `900` is used.
@@ -606,11 +627,14 @@ variable "auto_scaling" {
       (Optional) `enabled` - Whether to enable auto scaling of the number of replicas. Defaults to `false`.
       (Optional) `min_capacity` - The minimum number of replicas for each shard. Required if `enabled` is `true`. Valid values are from `1` to `5`.
       (Optional) `max_capacity` - The maximum number of replicas for each shard. Required if `enabled` is `true`. Must be greater than or equal to `min_capacity`. Valid values are from `1` to `5`.
+      (Optional) `suspension` - The configuration to suspend the scaling activities of the number of replicas. The same as `suspension` of `shards`.
       (Optional) `target_tracking_policies` - A list of target tracking scaling policies to keep a metric at the target value. Scaling out happens if any of the policies requires it, and scaling in happens only if all of the policies with scale-in enabled allow it. Each item of `target_tracking_policies` as defined below.
         (Required) `name` - The name of the scaling policy. Must be unique in `target_tracking_policies`.
-        (Required) `metric` - The predefined metric to track. Each metric can be used in only one policy. Valid value is `REPLICA_ENGINE_CPU`.
+        (Optional) `metric` - The predefined metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. Each metric can be used in only one policy. Valid value is `REPLICA_ENGINE_CPU`.
           - `REPLICA_ENGINE_CPU` - The average `EngineCPUUtilization` of the replica nodes (`ElastiCacheReplicaEngineCPUUtilization`).
-        (Required) `target_value` - The target value of the metric, in percent. Valid values are from `35` to `70`.
+        (Required) `target_value` - The target value of the metric. With `metric`, the value is in percent, and valid values are from `35` to `70`.
+        (Optional) `custom_metric` - The CloudWatch metric to track. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The metric must change in inverse proportion to the number of replicas. The same as `custom_metric` of `shards.target_tracking_policies`.
+        (Optional) `custom_metric_data_queries` - A list of CloudWatch metric data queries to track the result of a metric math expression. Exactly one of `metric`, `custom_metric` or `custom_metric_data_queries` is required. The final expression must return a single time series that changes in inverse proportion to the number of replicas. Each item is the same as an item of `custom_metric_data_queries` of `shards.target_tracking_policies`.
         (Optional) `scale_in` - The configuration for the scale-in of the policy. `scale_in` as defined below.
           (Optional) `enabled` - Whether the policy can scale in. If `false`, the policy only scales out. Defaults to `true`.
           (Optional) `cooldown_period` - The amount of time, in seconds, after a scale-in activity completes before another scale-in activity can start. If not provided, `900` is used.
@@ -630,10 +654,35 @@ variable "auto_scaling" {
       enabled      = optional(bool, false)
       min_capacity = optional(number)
       max_capacity = optional(number)
+      suspension = optional(object({
+        scale_in          = optional(bool, false)
+        scale_out         = optional(bool, false)
+        scheduled_scaling = optional(bool, false)
+      }), {})
       target_tracking_policies = optional(list(object({
         name         = string
-        metric       = string
+        metric       = optional(string)
         target_value = number
+        custom_metric = optional(object({
+          namespace  = string
+          name       = string
+          dimensions = optional(map(string), {})
+          statistic  = optional(string, "Average")
+          unit       = optional(string)
+        }))
+        custom_metric_data_queries = optional(list(object({
+          id         = string
+          expression = optional(string)
+          metric = optional(object({
+            namespace  = string
+            name       = string
+            dimensions = optional(map(string), {})
+            statistic  = string
+            unit       = optional(string)
+          }))
+          label       = optional(string)
+          return_data = optional(bool, true)
+        })))
         scale_in = optional(object({
           enabled         = optional(bool, true)
           cooldown_period = optional(number)
@@ -656,10 +705,35 @@ variable "auto_scaling" {
       enabled      = optional(bool, false)
       min_capacity = optional(number)
       max_capacity = optional(number)
+      suspension = optional(object({
+        scale_in          = optional(bool, false)
+        scale_out         = optional(bool, false)
+        scheduled_scaling = optional(bool, false)
+      }), {})
       target_tracking_policies = optional(list(object({
         name         = string
-        metric       = string
+        metric       = optional(string)
         target_value = number
+        custom_metric = optional(object({
+          namespace  = string
+          name       = string
+          dimensions = optional(map(string), {})
+          statistic  = optional(string, "Average")
+          unit       = optional(string)
+        }))
+        custom_metric_data_queries = optional(list(object({
+          id         = string
+          expression = optional(string)
+          metric = optional(object({
+            namespace  = string
+            name       = string
+            dimensions = optional(map(string), {})
+            statistic  = string
+            unit       = optional(string)
+          }))
+          label       = optional(string)
+          return_data = optional(bool, true)
+        })))
         scale_in = optional(object({
           enabled         = optional(bool, true)
           cooldown_period = optional(number)
@@ -716,8 +790,20 @@ variable "auto_scaling" {
   }
   validation {
     condition = alltrue([
+      for policy in concat(var.auto_scaling.shards.target_tracking_policies, var.auto_scaling.replicas.target_tracking_policies) :
+      length([
+        for metric in [policy.metric, policy.custom_metric, policy.custom_metric_data_queries] :
+        metric
+        if metric != null
+      ]) == 1
+    ])
+    error_message = "Each of `target_tracking_policies` of `auto_scaling.shards` and `auto_scaling.replicas` requires exactly one of `metric`, `custom_metric` or `custom_metric_data_queries`."
+  }
+  validation {
+    condition = alltrue([
       for policy in var.auto_scaling.shards.target_tracking_policies :
       contains(keys(local.auto_scaling_shard_metrics), policy.metric)
+      if policy.metric != null
     ])
     error_message = "Valid values for `metric` of `auto_scaling.shards.target_tracking_policies` are `PRIMARY_ENGINE_CPU`, `DATABASE_MEMORY` and `DATABASE_CAPACITY`."
   }
@@ -725,13 +811,14 @@ variable "auto_scaling" {
     condition = alltrue([
       for policy in var.auto_scaling.replicas.target_tracking_policies :
       contains(keys(local.auto_scaling_replica_metrics), policy.metric)
+      if policy.metric != null
     ])
     error_message = "Valid value for `metric` of `auto_scaling.replicas.target_tracking_policies` is `REPLICA_ENGINE_CPU`."
   }
   validation {
     condition = alltrue([
       for scaling in [var.auto_scaling.shards, var.auto_scaling.replicas] :
-      length(scaling.target_tracking_policies) == length(distinct(scaling.target_tracking_policies[*].metric))
+      length(compact(scaling.target_tracking_policies[*].metric)) == length(distinct(compact(scaling.target_tracking_policies[*].metric)))
     ])
     error_message = "Each `metric` can be used in only one of `target_tracking_policies` of `auto_scaling.shards` and `auto_scaling.replicas`."
   }
@@ -739,8 +826,9 @@ variable "auto_scaling" {
     condition = alltrue([
       for policy in concat(var.auto_scaling.shards.target_tracking_policies, var.auto_scaling.replicas.target_tracking_policies) :
       policy.target_value >= 35 && policy.target_value <= 70
+      if policy.metric != null
     ])
-    error_message = "`target_value` of `target_tracking_policies` must be from `35` to `70`."
+    error_message = "`target_value` of `target_tracking_policies` with `metric` must be from `35` to `70`."
   }
   validation {
     condition = anytrue([

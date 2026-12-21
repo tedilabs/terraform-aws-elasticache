@@ -46,15 +46,22 @@ module "shard_auto_scaling" {
   min_capacity = var.auto_scaling.shards.min_capacity
   max_capacity = var.auto_scaling.shards.max_capacity
 
+  suspension = var.auto_scaling.shards.suspension
+
   target_tracking_policies = [
     for policy in var.auto_scaling.shards.target_tracking_policies : {
       name         = policy.name
       target_value = policy.target_value
-      predefined_metric = {
-        type = local.auto_scaling_shard_metrics[policy.metric]
-      }
-      scale_in  = policy.scale_in
-      scale_out = policy.scale_out
+      predefined_metric = (policy.metric != null
+        ? {
+          type = local.auto_scaling_shard_metrics[policy.metric]
+        }
+        : null
+      )
+      custom_metric              = policy.custom_metric
+      custom_metric_data_queries = policy.custom_metric_data_queries
+      scale_in                   = policy.scale_in
+      scale_out                  = policy.scale_out
     }
   ]
   scheduled_actions = var.auto_scaling.shards.scheduled_actions
@@ -91,15 +98,22 @@ module "replica_auto_scaling" {
   min_capacity = var.auto_scaling.replicas.min_capacity
   max_capacity = var.auto_scaling.replicas.max_capacity
 
+  suspension = var.auto_scaling.replicas.suspension
+
   target_tracking_policies = [
     for policy in var.auto_scaling.replicas.target_tracking_policies : {
       name         = policy.name
       target_value = policy.target_value
-      predefined_metric = {
-        type = local.auto_scaling_replica_metrics[policy.metric]
-      }
-      scale_in  = policy.scale_in
-      scale_out = policy.scale_out
+      predefined_metric = (policy.metric != null
+        ? {
+          type = local.auto_scaling_replica_metrics[policy.metric]
+        }
+        : null
+      )
+      custom_metric              = policy.custom_metric
+      custom_metric_data_queries = policy.custom_metric_data_queries
+      scale_in                   = policy.scale_in
+      scale_out                  = policy.scale_out
     }
   ]
   scheduled_actions = var.auto_scaling.replicas.scheduled_actions

@@ -91,7 +91,7 @@ resource "aws_elasticache_replication_group" "this" {
   ip_discovery = local.ip_address_types[var.discovery_ip_address_type]
 
   subnet_group_name           = var.subnet_group
-  preferred_cache_cluster_azs = var.preferred_availability_zones
+  preferred_cache_cluster_azs = length(var.preferred_availability_zones) > 0 ? var.preferred_availability_zones : null
   security_group_ids          = concat(module.security_group[*].id, var.security_groups)
 
 

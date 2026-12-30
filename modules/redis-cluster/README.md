@@ -38,7 +38,7 @@ for caller composition, rotation, authentication constraints, and migration limi
 
 | Name | Source | Version |
 | ---- | ------ | ------- |
-| <a name="module_resource_group"></a> [resource\_group](#module\_resource\_group) | tedilabs/misc/aws//modules/resource-group | ~> 0.13.0 |
+| <a name="module_resource_group"></a> [resource\_group](#module\_resource\_group) | tedilabs/misc/aws//modules/resource-group | ~> 0.14.0 |
 | <a name="module_security_group"></a> [security\_group](#module\_security\_group) | tedilabs/network/aws//modules/security-group | ~> 1.6.0 |
 
 ## Resources
